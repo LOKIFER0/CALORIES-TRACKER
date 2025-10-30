@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calorie Tracker + Exercise Log</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa7b2; --accent:#10b981; --accent-2:#6366f1; --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#071022);color:#e6eef3}
+    .wrap{max-width:1000px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    header h1{font-size:20px;margin:0}
+    header p{color:var(--muted);margin:0;font-size:13px}
+
+    .grid{display:grid;grid-template-columns:1fr 340px;gap:18px}
+    .card{background:linear-gradient(180deg,var(--card),#07111a);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+    form .row{display:flex;gap:8px;margin-bottom:10px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type=text], input[type=number], select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--glass);background:transparent;color:inherit}
+    button{padding:9px 12px;border-radius:8px;border:none;background:var(--accent);color:#042018;cursor:pointer;font-weight:600}
+    button.secondary{background:transparent;border:1px solid var(--glass);color:var(--muted)}
+    .muted{color:var(--muted);font-size:13px}
+
+    .list{max-height:360px;overflow:auto;margin-top:8px}
+    .entry{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;background:var(--glass-2);margin-bottom:8px}
+    .entry .meta{display:flex;gap:12px;align-items:center}
+    .pill{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.03);font-weight:600;font-size:13px}
+    .controls button{margin-left:6px}
+
+    .totals{display:flex;gap:8px;margin-top:10px}
+    .stat{flex:1;padding:12px;border-radius:10px;background:linear-gradient(90deg,var(--glass),transparent);text-align:center}
+    .stat h3{margin:0;font-size:16px}
+    .stat p{margin:6px 0 0;color:var(--muted)}
+
+    .goal{margin-top:12px}
+    .progress{height:14px;background:rgba(255,255,255,0.04);border-radius:8px;overflow:hidden}
+    .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:8px}
+
+    footer{margin-top:14px;display:flex;gap:8px;justify-content:flex-end}
+
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.wrap{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Calorie Tracker + Exercise Log</h1>
+        <p class="muted">Quickly record meals & workouts, track totals, save to your browser.</p>
+      </div>
+      <div class="muted">Daily view — All data stored locally</div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: main input + lists -->
+      <div>
+        <div class="card">
+          <h2 style="margin:0 0 10px 0">Add a Meal</h2>
+          <form id="meal-form">
+            <label for="meal-name">Meal name</label>
+            <input id="meal-name" type="text" placeholder="Chicken salad" required />
+            <div class="row">
+              <div style="flex:1">
+                <label for="meal-cals">Calories</label>
+                <input id="meal-cals" type="number" min="0" placeholder="420" required />
+              </div>
+              <div style="width:160px">
+                <label for="meal-time">Time</label>
+                <input id="meal-time" type="time" />
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="submit">Add Meal</button>
+              <button id="import-example-meals" type="button" class="secondary">Add example meals</button>
+            </div>
+          </form>
+
+          <hr style="opacity:0.06;margin:14px 0" />
+
+          <h2 style="margin:0 0 10px 0">Log an Exercise</h2>
+          <form id="exercise-form">
+            <label for="ex-name">Exercise</label>
+            <input id="ex-name" type="text" placeholder="Running 30 min" required />
+            <div class="row">
+              <div style="flex:1">
+                <label for="ex-cals">Calories burned</label>
+                <input id="ex-cals" type="number" min="0" placeholder="250" required />
+              </div>
+              <div style="width:160px">
+                <label for="ex-time">Time</label>
+                <input id="ex-time" type="time" />
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="submit">Add Exercise</button>
+              <button id="example-ex" type="button" class="secondary">Add example exercise</button>
+            </div>
+          </form>
+
+        </div>
+
+        <div style="height:14px"></div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Entries</h3>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <select id="filter-type">
+              <option value="all">All</option>
+              <option value="meal">Meals</option>
+              <option value="exercise">Exercises</option>
+            </select>
+            <input id="search" type="text" placeholder="Search name..." style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--glass);background:transparent;color:inherit" />
+            <button id="clear-day" class="secondary">Clear day</button>
+          </div>
+
+          <div class="list" id="entries"></div>
+
+        </div>
+      </div>
+
+      <!-- RIGHT: stats and goal -->
+      <aside>
+        <div class="card">
+          <h3 style="margin:0 0 6px 0">Today Summary</h3>
+          <div class="totals">
+            <div class="stat">
+              <h3 id="total-cal">0 kcal</h3>
+              <p class="muted">Calories consumed</p>
+            </div>
+            <div class="stat">
+              <h3 id="total-burn">0 kcal</h3>
+              <p class="muted">Calories burned</p>
+            </div>
+            <div class="stat">
+              <h3 id="net">0 kcal</h3>
+              <p class="muted">Net (in - out)</p>
+            </div>
+          </div>
+
+          <div class="goal">
+            <label for="daily-goal">Daily calorie goal</label>
+            <input id="daily-goal" type="number" placeholder="2000" />
+            <div style="height:8px"></div>
+            <div class="progress" aria-hidden="true"><i id="progress-bar"></i></div>
+            <p class="muted" id="goal-text">No goal set</p>
+          </div>
+
+          <hr style="opacity:0.06;margin:12px 0" />
+
+          <div style="display:flex;gap:8px;flex-direction:column">
+            <button id="export-json">Export day (JSON)</button>
+            <button id="import-json" class="secondary">Import JSON</button>
+            <input id="json-input" type="file" accept="application/json" style="display:none" />
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px 0">Tips</h3>
+          <ul class="muted" style="padding-left:18px;margin:0">
+            <li>Use the daily goal to measure progress.</li>
+            <li>Click delete to remove an entry. Edits are fast: delete then re-add with changes.</li>
+            <li>Data is saved in your browser (localStorage) — clear day to reset.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <div class="muted">Made with ❤️ — lightweight static file</div>
+    </footer>
+  </div>
+
+  <script>
+    // Simple localStorage-backed calorie tracker
+    const LS_KEY = 'ctel_entries_v1';
+    const goalKey = 'ctel_goal_v1';
+
+    // State
+    let entries = loadEntries();
+    let dailyGoal = Number(localStorage.getItem(goalKey) || 0);
+
+    // Elements
+    const entriesEl = document.getElementById('entries');
+    const formMeal = document.getElementById('meal-form');
+    const formEx = document.getElementById('exercise-form');
+    const totalCalEl = document.getElementById('total-cal');
+    const totalBurnEl = document.getElementById('total-burn');
+    const netEl = document.getElementById('net');
+    const goalInput = document.getElementById('daily-goal');
+    const progressBar = document.getElementById('progress-bar');
+    const goalText = document.getElementById('goal-text');
+
+    // init
+    render();
+    if (dailyGoal) goalInput.value = dailyGoal;
+
+    // Forms
+    formMeal.addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = document.getElementById('meal-name').value.trim();
+      const cals = Number(document.getElementById('meal-cals').value || 0);
+      const time = document.getElementById('meal-time').value || new Date().toTimeString().slice(0,5);
+      if(!name || cals<=0) return alert('Please provide a name and positive calories');
+      entries.push({id:cryptoRandomId(),type:'meal',name, calories:cals, time, created:Date.now()});
+      saveAndRender();
+      formMeal.reset();
+    });
+
+    formEx.addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = document.getElementById('ex-name').value.trim();
+      const cals = Number(document.getElementById('ex-cals').value || 0);
+      const time = document.getElementById('ex-time').value || new Date().toTimeString().slice(0,5);
+      if(!name || cals<=0) return alert('Please provide a name and positive calories burned');
+      entries.push({id:cryptoRandomId(),type:'exercise',name, calories:cals, time, created:Date.now()});
+      saveAndRender();
+      formEx.reset();
+    });
+
+    // extras
+    document.getElementById('import-example-meals').addEventListener('click', ()=>{
+      const ex = [
+        {id:cryptoRandomId(),type:'meal',name:'Breakfast - Oats',calories:350,time:'08:00',created:Date.now()},
+        {id:cryptoRandomId(),type:'meal',name:'Lunch - Chicken Rice',calories:650,time:'13:00',created:Date.now()},
+        {id:cryptoRandomId(),type:'meal',name:'Snack - Apple',calories:95,time:'16:00',created:Date.now()}
+      ]; entries.push(...ex); saveAndRender();
+    });
+    document.getElementById('example-ex').addEventListener('click', ()=>{
+      entries.push({id:cryptoRandomId(),type:'exercise',name:'Run 30 min',calories:320,time:'18:00',created:Date.now()}); saveAndRender();
+    });
+
+    // filters
+    document.getElementById('filter-type').addEventListener('change', render);
+    document.getElementById('search').addEventListener('input', render);
+
+    // clear day
+    document.getElementById('clear-day').addEventListener('click', ()=>{
+      if(confirm('Clear all entries for today?')){ entries=[]; saveAndRender(); }
+    });
+
+    // export / import
+    document.getElementById('export-json').addEventListener('click', ()=>{
+      const data = {entries, exportedAt:new Date().toISOString()};
+      const blob = new Blob([JSON.stringify(data, null, 2)],{type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'calorie-day.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    const jsonInput = document.getElementById('json-input');
+    document.getElementById('import-json').addEventListener('click', ()=> jsonInput.click());
+    jsonInput.addEventListener('change', async (e)=>{
+      const file = e.target.files[0]; if(!file) return;
+      try{
+        const txt = await file.text();
+        const data = JSON.parse(txt);
+        if(data.entries && Array.isArray(data.entries)){
+          entries = entries.concat(data.entries.map(x=>({...x,id:cryptoRandomId()})));
+          saveAndRender();
+        } else alert('No entries found in JSON');
+      } catch(err){ alert('Failed to import JSON: '+err.message) }
+    });
+
+    // goal change
+    goalInput.addEventListener('change', ()=>{
+      const v = Number(goalInput.value||0); dailyGoal = v; localStorage.setItem(goalKey,String(v)); renderTotals();
+    });
+
+    // helper functions
+    function cryptoRandomId(){return Math.random().toString(36).slice(2,9)}
+
+    function loadEntries(){
+      try{ const raw = localStorage.getItem(LS_KEY); return raw?JSON.parse(raw):[] }catch(e){return []}
+    }
+    function saveEntries(){ localStorage.setItem(LS_KEY, JSON.stringify(entries)); }
+
+    function saveAndRender(){ saveEntries(); render(); }
+
+    function render(){
+      // filter & search
+      const type = document.getElementById('filter-type').value;
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      let items = entries.slice().sort((a,b)=>b.created - a.created);
+      if(type!=='all') items = items.filter(it=>it.type===type);
+      if(q) items = items.filter(it=>it.name.toLowerCase().includes(q));
+
+      entriesEl.innerHTML = items.map(it=>renderEntry(it)).join('') || '<div class="muted">No entries yet</div>';
+      // wire up buttons (delegation)
+      entriesEl.querySelectorAll && entriesEl.querySelectorAll('.btn-del').forEach(btn=>btn.addEventListener('click', e=>{
+        const id = e.currentTarget.dataset.id; entries = entries.filter(x=>x.id!==id); saveAndRender();
+      }));
+      entriesEl.querySelectorAll && entriesEl.querySelectorAll('.btn-edit').forEach(btn=>btn.addEventListener('click', e=>{
+        const id = e.currentTarget.dataset.id; const it = entries.find(x=>x.id===id);
+        if(!it) return;
+        if(it.type==='meal'){
+          document.getElementById('meal-name').value = it.name; document.getElementById('meal-cals').value = it.calories; document.getElementById('meal-time').value = it.time;
+        } else {
+          document.getElementById('ex-name').value = it.name; document.getElementById('ex-cals').value = it.calories; document.getElementById('ex-time').value = it.time;
+        }
+        // remove old entry — user can re-save
+        entries = entries.filter(x=>x.id!==id); saveAndRender();
+      }));
+
+      renderTotals();
+    }
+
+    function renderEntry(it){
+      const sign = it.type==='meal'?'+':'-';
+      const badge = it.type==='meal'?'<span class="pill">Meal</span>':'<span class="pill">Exercise</span>';
+      return `
+        <div class="entry">
+          <div class="meta">
+            ${badge}
+            <div>
+              <div style="font-weight:700">${escapeHtml(it.name)}</div>
+              <div class="muted" style="font-size:12px">${it.time || ''} • ${new Date(it.created).toLocaleString()}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center">
+            <div style="text-align:right">
+              <div style="font-weight:800">${sign}${it.calories} kcal</div>
+            </div>
+            <div class="controls" style="margin-left:12px">
+              <button class="secondary btn-edit" data-id="${it.id}">Edit</button>
+              <button class="secondary btn-del" data-id="${it.id}">Delete</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTotals(){
+      const totalIn = entries.filter(e=>e.type==='meal').reduce((s,e)=>s+Number(e.calories||0),0);
+      const totalOut = entries.filter(e=>e.type==='exercise').reduce((s,e)=>s+Number(e.calories||0),0);
+      const net = totalIn - totalOut;
+      totalCalEl.textContent = `${totalIn} kcal`;
+      totalBurnEl.textContent = `${totalOut} kcal`;
+      netEl.textContent = `${net} kcal`;
+
+      if(dailyGoal && dailyGoal>0){
+        const pct = Math.max(0, Math.min(100, Math.round((totalIn / dailyGoal) * 100)));
+        progressBar.style.width = pct+'%';
+        goalText.textContent = `${pct}% of ${dailyGoal} kcal goal`;
+      } else {
+        progressBar.style.width = '0%';
+        goalText.textContent = 'No goal set';
+      }
+    }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch])) }
+
+    // initial render call is above
+  </script>
+</body>
+</html>
